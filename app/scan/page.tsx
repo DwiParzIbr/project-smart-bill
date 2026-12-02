@@ -168,27 +168,29 @@ export default function ScanReceiptPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-28 pt-4">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-28 pt-4">
       <main className="max-w-xl mx-auto px-4 space-y-5">
         {/* Top Header */}
         <div className="flex items-center justify-between">
           <button
+            type="button"
             onClick={() => router.push("/")}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 min-touch-target"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white min-touch-target focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-xl px-1"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span>Kembali</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setShowKeyModal(true)}
-            className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border transition min-touch-target ${
+            className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border transition-colors min-touch-target focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
               geminiKey
-                ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800"
+                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
             }`}
           >
-            <Key className="w-3.5 h-3.5" />
+            <Key className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{geminiKey ? "AI Vision Aktif" : "Atur AI Vision"}</span>
           </button>
         </div>
@@ -196,62 +198,72 @@ export default function ScanReceiptPage() {
         {/* Modal Pengaturan API Key */}
         {showKeyModal && (
           <div
-            className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200"
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overscroll-contain animate-in fade-in duration-150"
             role="dialog"
             aria-modal="true"
+            aria-labelledby="gemini-modal-title"
             onClick={(e) => {
               if (e.target === e.currentTarget) setShowKeyModal(false);
             }}
           >
-            <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl border border-slate-100 space-y-4 animate-in zoom-in-95 duration-200">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 w-full max-w-md shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4 animate-in zoom-in-95 duration-150">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold border border-sky-100">
-                    <Sparkles className="w-5 h-5" />
+                  <div className="w-10 h-10 rounded-2xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold border border-sky-100 dark:border-sky-900">
+                    <Sparkles className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-slate-900 text-base">
+                    <h3 id="gemini-modal-title" className="font-bold text-slate-900 dark:text-white text-base">
                       Google Gemini AI Vision
                     </h3>
-                    <p className="text-[11px] text-sky-600 font-semibold">Gemini 3.6 & 3.8 Flash</p>
+                    <p className="text-[11px] text-sky-600 dark:text-sky-400 font-semibold">
+                      OCR Cerdas Berbasis Gemini Flash
+                    </p>
                   </div>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setShowKeyModal(false)}
-                  className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition"
+                  className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors min-touch-target flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                   aria-label="Tutup"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
 
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Mendukung model terbaru <strong>Google Gemini 3.6 Flash</strong>, <strong>3.8 Flash</strong>, dan <strong>3.5 Flash Lite</strong> untuk deteksi struk kasir paling akurat dan secepat kilat.
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                Gunakan <strong>Google Gemini API Key</strong> pribadi Anda (opsional) untuk akurasi deteksi struk kasir, pajak, dan item yang lebih cepat dan akurat.
               </p>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                <label
+                  htmlFor="gemini-api-key"
+                  className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5"
+                >
                   Gemini API Key
                 </label>
                 <input
+                  id="gemini-api-key"
                   type="password"
+                  autoComplete="off"
+                  spellCheck={false}
                   value={tempKey}
                   onChange={(e) => setTempKey(e.target.value)}
-                  placeholder="AIzaSy..."
-                  className="w-full px-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:ring-2 focus:ring-sky-500 focus:bg-white focus:outline-none"
+                  placeholder="AIzaSy…"
+                  className="w-full px-3.5 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 focus:bg-white dark:focus:bg-slate-900 focus:outline-none min-touch-target"
                 />
               </div>
 
-              <div className="p-3 bg-sky-50/70 border border-sky-200 rounded-2xl text-xs text-sky-900 flex items-center justify-between">
+              <div className="p-3 bg-sky-50/70 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 rounded-2xl text-xs text-sky-900 dark:text-sky-200 flex items-center justify-between">
                 <span>Belum punya API key? Gratis di Google AI Studio.</span>
                 <a
                   href="https://aistudio.google.com/app/apikey"
                   target="_blank"
                   rel="noreferrer"
-                  className="font-bold text-sky-700 hover:underline flex items-center gap-1 shrink-0 ml-2"
+                  className="font-bold text-sky-700 dark:text-sky-300 hover:underline flex items-center gap-1 shrink-0 ml-2"
                 >
                   <span>Daftar</span>
-                  <ExternalLink className="w-3 h-3" />
+                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
                 </a>
               </div>
 
@@ -264,14 +276,14 @@ export default function ScanReceiptPage() {
                     localStorage.removeItem("smart_bill_gemini_key");
                     setShowKeyModal(false);
                   }}
-                  className="px-4 py-3 text-xs text-rose-600 hover:bg-rose-50 rounded-xl font-bold transition min-touch-target"
+                  className="px-4 py-3 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 rounded-xl font-bold transition-colors min-touch-target"
                 >
                   Hapus Key
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveKey}
-                  className="flex-1 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-md active:scale-98 transition min-touch-target"
+                  className="flex-1 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl text-xs sm:text-sm shadow-md active:scale-98 transition-colors min-touch-target"
                 >
                   Simpan & Gunakan
                 </button>
@@ -284,29 +296,31 @@ export default function ScanReceiptPage() {
         {parsedData && parsedData.isReceipt && parsedData.items.length > 0 ? (
           <div className="space-y-4">
             {selectedImage && (
-              <div
+              <button
+                type="button"
                 onClick={() => setShowImageDetail(true)}
-                className="relative h-44 w-full rounded-3xl overflow-hidden border border-slate-200 shadow-xs bg-slate-900 group cursor-pointer"
-                title="Klik untuk melihat foto struk secara detail"
+                aria-label="Perbesar foto struk"
+                className="relative h-44 w-full rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs bg-slate-900 group cursor-pointer block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
               >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={selectedImage}
-                  alt="Receipt Preview"
-                  className="w-full h-full object-contain group-hover:scale-102 transition duration-300"
+                  alt="Preview Struk"
+                  className="w-full h-full object-contain group-hover:scale-102 transition-transform duration-300"
                 />
                 <div className="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 text-white text-xs font-semibold backdrop-blur-xs">
-                    <Maximize2 className="w-3.5 h-3.5" />
+                    <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
                     Klik untuk Perbesar Struk
                   </span>
                 </div>
                 <div className="absolute bottom-2 right-2 sm:hidden">
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/60 text-white text-[11px] font-medium backdrop-blur-xs">
-                    <Maximize2 className="w-3 h-3" />
+                    <Maximize2 className="w-3 h-3" aria-hidden="true" />
                     Perbesar Struk
                   </span>
                 </div>
-              </div>
+              </button>
             )}
             <OCRReviewTable
               data={parsedData}
@@ -322,35 +336,37 @@ export default function ScanReceiptPage() {
           /* Detection Failed / Not a Receipt State */
           <div className="space-y-4">
             {selectedImage && (
-              <div
+              <button
+                type="button"
                 onClick={() => setShowImageDetail(true)}
-                className="relative h-48 w-full rounded-3xl overflow-hidden border border-slate-200 shadow-xs bg-slate-900 cursor-pointer group"
-                title="Klik untuk melihat foto lebih jelas"
+                aria-label="Perbesar foto"
+                className="relative h-48 w-full rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-xs bg-slate-900 cursor-pointer group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
               >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={selectedImage}
                   alt="Preview Foto"
-                  className="w-full h-full object-contain opacity-75 group-hover:opacity-95 transition"
+                  className="w-full h-full object-contain opacity-75 group-hover:opacity-95 transition-opacity"
                 />
                 <div className="absolute bottom-2 right-2">
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/60 text-white text-xs font-medium backdrop-blur-xs">
-                    <Maximize2 className="w-3 h-3" />
+                    <Maximize2 className="w-3 h-3" aria-hidden="true" />
                     Perbesar Foto
                   </span>
                 </div>
-              </div>
+              </button>
             )}
 
-            <div className="p-6 bg-white border border-rose-200 rounded-3xl text-center space-y-4 shadow-sm">
-              <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
-                <AlertTriangle className="w-6 h-6" />
+            <div className="p-6 bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900 rounded-3xl text-center space-y-4 shadow-sm">
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+                <AlertTriangle className="w-6 h-6" aria-hidden="true" />
               </div>
 
               <div>
-                <h3 className="font-bold text-base text-slate-900">
+                <h3 className="font-bold text-base text-slate-900 dark:text-white">
                   Foto Tidak Terdeteksi Sebagai Struk
                 </h3>
-                <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto leading-relaxed">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto leading-relaxed">
                   {parsedData.error ||
                     "Tidak ditemukan nama menu makanan atau angka harga pada foto ini. Pastikan foto memperlihatkan struk kasir/restoran dengan jelas."}
                 </p>
@@ -367,28 +383,28 @@ export default function ScanReceiptPage() {
                   }}
                   className="py-3 px-4 bg-sky-600 hover:bg-sky-700 active:scale-98 text-white font-bold rounded-2xl text-xs flex items-center justify-center gap-2 min-touch-target shadow-sm"
                 >
-                  <Camera className="w-4 h-4" />
+                  <Camera className="w-4 h-4" aria-hidden="true" />
                   <span>Foto Struk Ulang</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => router.push("/create")}
-                  className="py-3 px-4 bg-slate-100 hover:bg-slate-200 active:scale-98 text-slate-800 font-bold rounded-2xl text-xs flex items-center justify-center gap-2 min-touch-target"
+                  className="py-3 px-4 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-98 text-slate-800 dark:text-slate-200 font-bold rounded-2xl text-xs flex items-center justify-center gap-2 min-touch-target"
                 >
-                  <Edit3 className="w-4 h-4" />
+                  <Edit3 className="w-4 h-4" aria-hidden="true" />
                   <span>Input Manual Saja</span>
                 </button>
               </div>
 
               {!geminiKey && (
-                <div className="pt-3 border-t border-slate-100">
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
                   <button
                     type="button"
                     onClick={() => setShowKeyModal(true)}
-                    className="text-xs text-sky-700 font-bold hover:underline flex items-center justify-center gap-1 mx-auto"
+                    className="text-xs text-sky-700 dark:text-sky-400 font-bold hover:underline flex items-center justify-center gap-1 mx-auto"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-sky-600" />
+                    <Sparkles className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
                     <span>Mau deteksi lebih pintar? Aktifkan AI Gemini Vision</span>
                   </button>
                 </div>
@@ -399,10 +415,10 @@ export default function ScanReceiptPage() {
           /* Normal Upload/Capture State */
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+              <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                 Scan Struk Pembayaran
               </h1>
-              <p className="text-sm text-slate-500 mt-1">
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                 Foto struk makan atau unggah dari galeri. Sistem akan membaca menu dan harga secara otomatis.
               </p>
             </div>
@@ -426,15 +442,15 @@ export default function ScanReceiptPage() {
 
             {/* Processing State */}
             {isProcessing ? (
-              <div className="p-8 sm:p-12 bg-white rounded-3xl border border-slate-200 text-center space-y-4 shadow-sm animate-in fade-in duration-200">
-                <div className="w-16 h-16 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center mx-auto border border-sky-100">
-                  <Loader2 className="w-8 h-8 animate-spin" />
+              <div className="p-8 sm:p-12 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-sm animate-in fade-in duration-200">
+                <div className="w-16 h-16 rounded-2xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center mx-auto border border-sky-100 dark:border-sky-900">
+                  <Loader2 className="w-8 h-8 animate-spin" aria-hidden="true" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-base text-slate-900">
-                    Sedang Membaca Struk...
+                  <h3 className="font-bold text-base text-slate-900 dark:text-white">
+                    Sedang Membaca Struk…
                   </h3>
-                  <p className="text-xs text-slate-500 mt-1.5 font-medium leading-relaxed max-w-xs mx-auto">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 font-medium leading-relaxed max-w-xs mx-auto">
                     {progressText}
                   </p>
                 </div>
@@ -447,7 +463,7 @@ export default function ScanReceiptPage() {
                       setSelectedImage(null);
                       setSelectedFile(null);
                     }}
-                    className="py-2.5 px-5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition active:scale-95 min-touch-target"
+                    className="py-2.5 px-5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs transition-colors active:scale-95 min-touch-target"
                   >
                     Batalkan Pemindaian
                   </button>
@@ -459,10 +475,10 @@ export default function ScanReceiptPage() {
                 <button
                   type="button"
                   onClick={() => cameraInputRef.current?.click()}
-                  className="p-6 bg-gradient-to-tr from-sky-600 to-cyan-500 text-white rounded-3xl shadow-lg shadow-sky-500/20 text-left space-y-3 transition active:scale-98 group min-touch-target"
+                  className="p-6 bg-gradient-to-tr from-sky-600 to-cyan-500 text-white rounded-3xl shadow-lg shadow-sky-500/20 text-left space-y-3 transition-transform active:scale-98 group min-touch-target focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-sky-500"
                 >
                   <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center">
-                    <Camera className="w-6 h-6" />
+                    <Camera className="w-6 h-6" aria-hidden="true" />
                   </div>
                   <div>
                     <h3 className="text-base font-bold">Ambil Foto Struk</h3>
@@ -475,14 +491,14 @@ export default function ScanReceiptPage() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="p-6 bg-white border border-slate-200 hover:border-slate-300 text-slate-900 rounded-3xl shadow-xs text-left space-y-3 transition active:scale-98 group min-touch-target"
+                  className="p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-900 dark:text-white rounded-3xl shadow-xs text-left space-y-3 transition-colors active:scale-98 group min-touch-target focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                 >
-                  <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center">
-                    <ImageIcon className="w-6 h-6" />
+                  <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center">
+                    <ImageIcon className="w-6 h-6" aria-hidden="true" />
                   </div>
                   <div>
                     <h3 className="text-base font-bold">Pilih dari Galeri</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       Pilih foto struk atau screenshot yang sudah ada
                     </p>
                   </div>
@@ -491,12 +507,12 @@ export default function ScanReceiptPage() {
             )}
 
             {/* Quick Tips */}
-            <div className="p-4 bg-sky-50/70 border border-sky-200/80 rounded-2xl space-y-1.5 text-xs text-slate-600">
-              <span className="font-bold text-sky-900 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-sky-600" />
+            <div className="p-4 bg-sky-50/70 dark:bg-sky-950/40 border border-sky-200/80 dark:border-sky-900 rounded-2xl space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+              <span className="font-bold text-sky-900 dark:text-sky-300 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
                 Tips Foto Struk Jelas:
               </span>
-              <ul className="list-disc list-inside space-y-1 text-slate-600 pl-1">
+              <ul className="list-disc list-inside space-y-1 pl-1">
                 <li>Mendukung format JPG, PNG, WebP, dan HEIC/HEIF.</li>
                 <li>Pastikan cahaya cukup dan struk tidak terlipat.</li>
                 <li>Posisikan seluruh nama menu dan harga dalam frame.</li>

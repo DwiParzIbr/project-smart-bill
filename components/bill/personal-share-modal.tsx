@@ -9,8 +9,8 @@ import {
 import {
   generatePersonalWhatsAppMessage,
   buildWhatsAppUrl,
-  formatWhatsAppPhone,
 } from "@/lib/sharing/share-utils";
+import { findSavedPhoneByName } from "@/lib/storage/preferences-storage";
 import { formatCurrency } from "@/lib/utils";
 import {
   X,
@@ -47,6 +47,26 @@ export function PersonalShareModal({
       setHasNativeShare(true);
     }
   }, []);
+
+  // Auto-fill WhatsApp phone number from participant record or saved Friend Groups
+  useEffect(() => {
+    if (!isOpen || !participant) return;
+    const rawParticipant = bill.participants.find(
+      (p) => p.id === participant.participantId
+    );
+    const savedPhone =
+      rawParticipant?.phone || findSavedPhoneByName(participant.name) || "";
+    setPhone(savedPhone);
+  }, [isOpen, participant, bill.participants]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !participant) return null;
 

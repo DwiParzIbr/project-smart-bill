@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;
@@ -15,14 +17,44 @@
   --accent-foreground: #166534;
 }
 
+.dark {
+  --background: #020617;
+  --foreground: #f8fafc;
+  --primary: #38bdf8;
+  --primary-hover: #0ea5e9;
+  --primary-foreground: #0f172a;
+  --card: #0f172a;
+  --card-foreground: #f8fafc;
+  --border: #1e293b;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #052e16;
+  --accent-foreground: #86efac;
+}
+
+html {
+  font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  touch-action: manipulation;
+}
+
+@media (pointer: fine) {
+  html {
+    overscroll-behavior-y: none;
+  }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: inherit;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: none;
   min-height: 100vh;
+}
+
+/* Tabular numerals for crisp aligned monetary amounts */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Safe Area Insets for iOS PWA standalone mode */
@@ -36,30 +68,42 @@ body {
 
 /* Touch Friendly target helpers */
 .min-touch-target {
-  min-height: 48px;
-  min-width: 48px;
+  min-height: 44px;
+  min-width: 44px;
 }
 
 /* Smooth hide scrollbar */
-.no-scrollbar::-webkit-scrollbar {
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
   display: none;
 }
-.no-scrollbar {
+.no-scrollbar,
+.scrollbar-none {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* Honor reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* ========================================================================= */
 /* Print Optimization: A4 Corporate Reimbursement Slip                      */
 /* ========================================================================= */
 @media print {
-  /* 1. Zero margin removes browser default header (date) & footer (URL/pages) */
   @page {
     size: A4 portrait;
     margin: 0;
   }
 
-  /* 2. Hide everything inside <body> EXCEPT the dedicated print document */
   body > *:not(#corporate-reimbursement-print-area) {
     display: none !important;
   }
@@ -72,7 +116,6 @@ body {
     display: none !important;
   }
 
-  /* 3. Full bleed clean container for A4 document */
   html,
   body {
     margin: 0 !important;
@@ -87,7 +130,6 @@ body {
     print-color-adjust: exact !important;
   }
 
-  /* 4. Display the dedicated print area */
   #corporate-reimbursement-print-area {
     display: block !important;
     position: static !important;
@@ -100,13 +142,11 @@ body {
     overflow: visible !important;
   }
 
-  /* 5. Force exact color printing for borders, headers, and badges */
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  /* 6. Page break and break-avoidance utilities */
   .print-page-break {
     page-break-before: always !important;
     break-before: page !important;
@@ -121,4 +161,3 @@ body {
     display: none !important;
   }
 }
-

@@ -89,7 +89,8 @@ export async function syncBillToServer(
 
 export async function saveCompletedBill(
   bill: BillData,
-  result: BillCalculationResult
+  result: BillCalculationResult,
+  options?: { skipCloudSync?: boolean }
 ): Promise<void> {
   const record: StoredBillRecord = {
     id: bill.id,
@@ -100,6 +101,13 @@ export async function saveCompletedBill(
 
   // Sync to server in background so admin can see transaction across devices
   syncBillToServer(bill, result);
+
+  // Auto-sync to Supabase cloud when user is logged in
+  if (!options?.skipCloudSync && typeof window !== "undefined") {
+    import("../supabase/sync")
+      .then((mod) => mod.syncSingleBillInBackground(record))
+      .catch(() => {});
+  }
 
   const db = await openDB();
   if (db) {
@@ -184,6 +192,12 @@ export async function getBillById(id: string): Promise<StoredBillRecord | null> 
 }
 
 export async function deleteBill(id: string): Promise<void> {
+  if (typeof window !== "undefined") {
+    import("../supabase/sync")
+      .then((mod) => mod.deleteBillFromSupabaseInBackground(id))
+      .catch(() => {});
+  }
+
   const db = await openDB();
   if (db) {
     return new Promise((resolve) => {

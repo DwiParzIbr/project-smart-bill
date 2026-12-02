@@ -1,9 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useId } from "react";
 import { X, Check, Users, Percent, Coins } from "lucide-react";
 import { BillItem, ItemAssignment, Participant, ShareType } from "@/lib/types/bill";
-import { formatCurrency, formatNumberInput, parseNumberInput } from "@/lib/utils";
+import {
+  formatCurrency,
+  formatNumberInput,
+  getCurrencySymbol,
+  parseNumberInput,
+} from "@/lib/utils";
 import { AlertDialog } from "@/components/ui/modal";
 
 interface AssignmentSheetProps {
@@ -11,6 +16,7 @@ interface AssignmentSheetProps {
   onClose: () => void;
   item: BillItem | null;
   participants: Participant[];
+  currency?: string;
   onSave: (itemId: string, assignments: ItemAssignment[]) => void;
 }
 
@@ -19,13 +25,17 @@ export function AssignmentSheet({
   onClose,
   item,
   participants,
+  currency = "IDR",
   onSave,
 }: AssignmentSheetProps) {
+  const titleId = useId();
   const [shareType, setShareType] = useState<ShareType>("equal");
   const [selectedParticipants, setSelectedParticipants] = useState<string[]>([]);
   const [percentageValues, setPercentageValues] = useState<Record<string, number>>({});
   const [fixedValues, setFixedValues] = useState<Record<string, number>>({});
   const [showAlert, setShowAlert] = useState(false);
+
+  const currencySymbol = getCurrencySymbol(currency);
 
   useEffect(() => {
     if (!item) return;
@@ -43,7 +53,6 @@ export function AssignmentSheet({
       setPercentageValues(pVals);
       setFixedValues(fVals);
     } else {
-      // Default: select everyone equally
       setShareType("equal");
       setSelectedParticipants(participants.map((p) => p.id));
       setPercentageValues({});
@@ -51,17 +60,24 @@ export function AssignmentSheet({
     }
   }, [item, participants]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !item) return null;
 
   const itemTotal = item.quantity * item.unitPrice;
 
-  // Percentage calculations
   const totalPercent = selectedParticipants.reduce(
     (sum, id) => sum + (percentageValues[id] || 0),
     0
   );
 
-  // Fixed calculations
   const totalFixed = selectedParticipants.reduce(
     (sum, id) => sum + (fixedValues[id] || 0),
     0
@@ -73,14 +89,6 @@ export function AssignmentSheet({
     } else {
       setSelectedParticipants([...selectedParticipants, id]);
     }
-  };
-
-  const selectAll = () => {
-    setSelectedParticipants(participants.map((p) => p.id));
-  };
-
-  const clearAll = () => {
-    setSelectedParticipants([]);
   };
 
   const handleSave = () => {
@@ -119,144 +127,140 @@ export function AssignmentSheet({
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in">
+    <div
+      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4 overscroll-contain animate-in fade-in duration-150"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div
-        className="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[88dvh] sm:max-h-[85vh] overflow-hidden"
+        className="w-full sm:max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-100 dark:border-slate-800 flex flex-col max-h-[88dvh] sm:max-h-[85vh] overflow-hidden"
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
       >
         {/* Header */}
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between shrink-0">
-          <div>
-            <h3 className="text-base font-bold text-slate-900">{item.name}</h3>
-            <p className="text-xs text-slate-500">
-              {item.quantity} × {formatCurrency(item.unitPrice)} ={" "}
-              <span className="font-semibold text-slate-800">
-                {formatCurrency(itemTotal)}
+        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
+          <div className="min-w-0 pr-2">
+            <h3 id={titleId} className="text-base font-bold text-slate-900 dark:text-white truncate">
+              {item.name}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+              {item.quantity} × {formatCurrency(item.unitPrice, currency)} ={" "}
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                {formatCurrency(itemTotal, currency)}
               </span>
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 min-touch-target flex items-center justify-center"
+            className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 min-touch-target flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
             aria-label="Tutup"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Mode Selector Tabs */}
-        <div className="grid grid-cols-3 p-1.5 mx-4 mt-3 bg-slate-100 rounded-xl gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => setShareType("equal")}
-            className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition min-touch-target ${
-              shareType === "equal"
-                ? "bg-white text-sky-700 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            Bagi Rata
-          </button>
-          <button
-            type="button"
-            onClick={() => setShareType("percentage")}
-            className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition min-touch-target ${
-              shareType === "percentage"
-                ? "bg-white text-sky-700 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Percent className="w-4 h-4" />
-            Persentase
-          </button>
-          <button
-            type="button"
-            onClick={() => setShareType("fixed")}
-            className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition min-touch-target ${
-              shareType === "fixed"
-                ? "bg-white text-sky-700 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <Coins className="w-4 h-4" />
-            Nominal Pas
-          </button>
+        <div className="grid grid-cols-3 p-1.5 mx-4 mt-3 bg-slate-100 dark:bg-slate-800 rounded-xl gap-1 shrink-0">
+          {[
+            { id: "equal", label: "Bagi Rata", icon: Users },
+            { id: "percentage", label: "Persentase", icon: Percent },
+            { id: "fixed", label: "Nominal Pas", icon: Coins },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setShareType(tab.id as ShareType)}
+                className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-colors min-touch-target focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                  shareType === tab.id
+                    ? "bg-white dark:bg-slate-700 text-sky-700 dark:text-sky-300 shadow-sm"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                <Icon className="w-4 h-4" aria-hidden="true" />
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
         {/* Quick select buttons */}
         <div className="flex items-center justify-between px-4 pt-3 text-xs shrink-0">
-          <span className="font-medium text-slate-600">Siapa yang memesan?</span>
+          <span className="font-medium text-slate-600 dark:text-slate-400">Siapa yang memesan?</span>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={selectAll}
-              className="text-sky-600 font-semibold hover:underline"
+              onClick={() => setSelectedParticipants(participants.map((p) => p.id))}
+              className="text-sky-600 dark:text-sky-400 font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded"
             >
               Pilih Semua
             </button>
-            <span className="text-slate-300">•</span>
+            <span className="text-slate-300 dark:text-slate-600">•</span>
             <button
               type="button"
-              onClick={clearAll}
-              className="text-slate-500 hover:underline"
+              onClick={() => setSelectedParticipants([])}
+              className="text-slate-500 dark:text-slate-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded"
             >
               Reset
             </button>
           </div>
         </div>
 
-        {/* Participant list with mode inputs */}
-        <div className="p-4 overflow-y-auto space-y-2.5 flex-1 min-h-0">
+        {/* Participant list */}
+        <div className="p-4 overflow-y-auto overscroll-contain space-y-2.5 flex-1 min-h-0">
           {participants.map((participant) => {
             const isSelected = selectedParticipants.includes(participant.id);
 
             return (
               <div
                 key={participant.id}
-                className={`p-3 rounded-2xl border transition-all ${
+                className={`p-3 rounded-2xl border transition-colors ${
                   isSelected
-                    ? "border-sky-500 bg-sky-50/40"
-                    : "border-slate-200 bg-white opacity-80"
+                    ? "border-sky-500 bg-sky-50/40 dark:bg-sky-950/30"
+                    : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 opacity-80"
                 }`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => toggleParticipant(participant.id)}
-                    className="flex items-center gap-3 text-left flex-1 min-touch-target"
+                    aria-pressed={isSelected}
+                    className="flex items-center gap-3 text-left flex-1 min-touch-target focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-xl"
                   >
                     <div
-                      className={`w-6 h-6 rounded-lg flex items-center justify-center transition ${
+                      className={`w-6 h-6 rounded-lg flex items-center justify-center transition-colors shrink-0 ${
                         isSelected
                           ? "bg-sky-600 text-white"
-                          : "border-2 border-slate-300 bg-white"
+                          : "border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"
                       }`}
                     >
-                      {isSelected && <Check className="w-4 h-4 stroke-[3]" />}
+                      {isSelected && <Check className="w-4 h-4 stroke-[3]" aria-hidden="true" />}
                     </div>
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                         {participant.name}
                       </p>
                       {shareType === "equal" && isSelected && (
-                        <p className="text-xs text-sky-600 font-medium">
-                          ≈ {formatCurrency(Math.floor(itemTotal / selectedParticipants.length))}
+                        <p className="text-xs text-sky-600 dark:text-sky-400 font-medium tabular-nums">
+                          ≈ {formatCurrency(Math.floor(itemTotal / selectedParticipants.length), currency)}
                         </p>
                       )}
                     </div>
                   </button>
 
-                  {/* Mode 2: Percentage input */}
                   {shareType === "percentage" && isSelected && (
-                    <div className="flex items-center gap-1 w-24">
+                    <div className="flex items-center gap-1 w-24 shrink-0">
                       <input
                         type="number"
                         inputMode="decimal"
                         min="0"
                         max="100"
                         placeholder="0"
+                        aria-label={`Persentase untuk ${participant.name}`}
                         value={percentageValues[participant.id] ?? ""}
                         onChange={(e) => {
                           const val = parseFloat(e.target.value) || 0;
@@ -265,20 +269,20 @@ export function AssignmentSheet({
                             [participant.id]: val,
                           });
                         }}
-                        className="w-full px-2.5 py-1.5 text-right font-bold text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-none"
+                        className="w-full px-2.5 py-1.5 text-right font-bold text-sm tabular-nums bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 focus:outline-none"
                       />
-                      <span className="text-xs font-bold text-slate-500">%</span>
+                      <span className="text-xs font-bold text-slate-500 dark:text-slate-400">%</span>
                     </div>
                   )}
 
-                  {/* Mode 3: Fixed input */}
                   {shareType === "fixed" && isSelected && (
-                    <div className="flex items-center gap-1 w-32">
-                      <span className="text-xs text-slate-400 font-medium">Rp</span>
+                    <div className="flex items-center gap-1 w-32 shrink-0">
+                      <span className="text-xs text-slate-400 font-medium">{currencySymbol}</span>
                       <input
                         type="text"
                         inputMode="numeric"
                         placeholder="0"
+                        aria-label={`Nominal untuk ${participant.name}`}
                         value={
                           fixedValues[participant.id] > 0
                             ? formatNumberInput(fixedValues[participant.id])
@@ -291,7 +295,7 @@ export function AssignmentSheet({
                             [participant.id]: val,
                           });
                         }}
-                        className="w-full px-2.5 py-1.5 text-right font-bold text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-none"
+                        className="w-full px-2.5 py-1.5 text-right font-bold text-sm tabular-nums bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 focus:outline-none"
                       />
                     </div>
                   )}
@@ -301,13 +305,15 @@ export function AssignmentSheet({
           })}
         </div>
 
-        {/* Validation info for percentage / fixed */}
+        {/* Validation info */}
         {shareType === "percentage" && (
-          <div className="px-4 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs shrink-0">
-            <span className="text-slate-600">Total Persentase:</span>
+          <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs shrink-0 tabular-nums">
+            <span className="text-slate-600 dark:text-slate-400">Total Persentase:</span>
             <span
               className={`font-bold ${
-                totalPercent === 100 ? "text-emerald-600" : "text-amber-600"
+                totalPercent === 100
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-amber-600 dark:text-amber-400"
               }`}
             >
               {totalPercent}% {totalPercent === 100 ? "✓ Pas" : `(Sisa ${100 - totalPercent}%)`}
@@ -316,34 +322,36 @@ export function AssignmentSheet({
         )}
 
         {shareType === "fixed" && (
-          <div className="px-4 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs shrink-0">
-            <span className="text-slate-600">Total Nominal:</span>
+          <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs shrink-0 tabular-nums">
+            <span className="text-slate-600 dark:text-slate-400">Total Nominal:</span>
             <span
               className={`font-bold ${
-                totalFixed === itemTotal ? "text-emerald-600" : "text-amber-600"
+                totalFixed === itemTotal
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-amber-600 dark:text-amber-400"
               }`}
             >
-              {formatCurrency(totalFixed)}{" "}
+              {formatCurrency(totalFixed, currency)}{" "}
               {totalFixed === itemTotal
                 ? "✓ Pas"
-                : `(Selisih ${formatCurrency(itemTotal - totalFixed)})`}
+                : `(Selisih ${formatCurrency(itemTotal - totalFixed, currency)})`}
             </span>
           </div>
         )}
 
         {/* Footer actions */}
-        <div className="p-4 border-t border-slate-100 flex items-center gap-2.5 bg-white shrink-0 pb-safe">
+        <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2.5 bg-white dark:bg-slate-900 shrink-0 pb-safe">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 py-3 border border-slate-300 text-slate-700 font-semibold rounded-xl hover:bg-slate-50 min-touch-target"
+            className="flex-1 py-3 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 min-touch-target focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
           >
             Batal
           </button>
           <button
             type="button"
             onClick={handleSave}
-            className="flex-1 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-md transition active:scale-98 min-touch-target flex items-center justify-center gap-2"
+            className="flex-1 py-3 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl shadow-md transition-colors active:scale-98 min-touch-target flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-sky-500"
           >
             Simpan Pembagian
           </button>

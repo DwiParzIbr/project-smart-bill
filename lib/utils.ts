@@ -5,6 +5,21 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+export function getCurrencySymbol(currency: string = "IDR"): string {
+  switch (currency) {
+    case "IDR":
+      return "Rp";
+    case "USD":
+      return "$";
+    case "SGD":
+      return "S$";
+    case "MYR":
+      return "RM";
+    default:
+      return currency;
+  }
+}
+
 export function formatCurrency(amount: number, currency: string = "IDR"): string {
   if (currency === "IDR") {
     return `Rp${Math.round(amount).toLocaleString("id-ID")}`;
