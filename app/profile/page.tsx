@@ -15,6 +15,9 @@ import {
   Cloud,
   LogOut,
   RefreshCw,
+  Download,
+  Upload,
+  KeyRound,
 } from "lucide-react";
 import {
   getAllBills,
@@ -24,12 +27,17 @@ import {
   saveUserProfile,
 } from "@/lib/storage/bill-storage";
 import { getFriendGroups } from "@/lib/storage/preferences-storage";
+import {
+  downloadBackupJson,
+  restoreFromBackupJson,
+} from "@/lib/storage/backup-restore";
 import { HostPaymentProfile, CorporateReimbursementProfile } from "@/lib/types/bill";
 import { UserProfile } from "@/lib/types/user";
 import { PaymentProfileModal } from "@/components/bill/payment-profile-modal";
 import { UserProfileModal } from "@/components/bill/user-profile-modal";
 import { GroupManagerModal } from "@/components/bill/group-manager-modal";
 import { AuthModal } from "@/components/auth/auth-modal";
+import { ChangePasswordModal } from "@/components/auth/change-password-modal";
 import { MonthlyAnalyticsCard } from "@/components/profile/monthly-analytics-card";
 import { AppPreferencesCard } from "@/components/profile/app-preferences-card";
 import { BaseModal, ConfirmDialog } from "@/components/ui/modal";
@@ -62,8 +70,10 @@ export default function ProfilePage() {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showCorporateModal, setShowCorporateModal] = useState(false);
   const [showGroupModal, setShowGroupModal] = useState(false);
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const backupInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [tempCorpProfile, setTempCorpProfile] = useState<CorporateReimbursementProfile>({
     companyName: "",
@@ -285,6 +295,33 @@ export default function ProfilePage() {
     }
   };
 
+  const handleExportBackup = async () => {
+    try {
+      await downloadBackupJson();
+      toast("File backup JSON berhasil diunduh!");
+    } catch {
+      toast("Gagal membuat file backup.", "error");
+    }
+  };
+
+  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const summary = await restoreFromBackupJson(text);
+      const updatedBills = await getAllBills();
+      setBills(updatedBills);
+      setGroupCount(getFriendGroups().length);
+      toast(
+        `Berhasil memulihkan ${summary.restoredBills} tagihan, ${summary.restoredGroups} grup, & ${summary.restoredTrips} trip!`
+      );
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Gagal memulihkan file backup.", "error");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-28 pt-4">
       <main className="max-w-xl mx-auto px-4 space-y-5">
@@ -395,6 +432,15 @@ export default function ProfilePage() {
             </div>
             {userProfile?.isCloudSynced ? (
               <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowChangePasswordModal(true)}
+                  className="p-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl transition-colors min-touch-target shrink-0 flex items-center justify-center"
+                  title="Ubah Kata Sandi"
+                  aria-label="Ubah Kata Sandi"
+                >
+                  <KeyRound className="w-4 h-4" aria-hidden="true" />
+                </button>
                 <button
                   type="button"
                   onClick={handleManualSync}
@@ -597,6 +643,33 @@ export default function ProfilePage() {
           </h2>
 
           <div className="space-y-2">
+            <input
+              ref={backupInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleImportBackup}
+              className="hidden"
+            />
+
+            <div className="grid grid-cols-2 gap-2 pb-1">
+              <button
+                type="button"
+                onClick={handleExportBackup}
+                className="py-2.5 px-3 bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 min-touch-target transition-colors"
+              >
+                <Download className="w-4 h-4" aria-hidden="true" />
+                <span>Backup JSON</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => backupInputRef.current?.click()}
+                className="py-2.5 px-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 min-touch-target transition-colors"
+              >
+                <Upload className="w-4 h-4" aria-hidden="true" />
+                <span>Restore JSON</span>
+              </button>
+            </div>
+
             <Link
               href="/history"
               className="flex items-center justify-between p-3 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-2xl transition-colors"
@@ -665,6 +738,12 @@ export default function ProfilePage() {
         isOpen={showGroupModal}
         onClose={() => setShowGroupModal(false)}
         onGroupsUpdated={(updated) => setGroupCount(updated.length)}
+      />
+
+      <ChangePasswordModal
+        isOpen={showChangePasswordModal}
+        onClose={() => setShowChangePasswordModal(false)}
+        onSuccess={() => toast("Kata sandi akun Cloud berhasil diubah!")}
       />
 
       <BaseModal

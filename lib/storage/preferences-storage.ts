@@ -12,6 +12,13 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   defaultRoundingStep: 1,
 };
 
+function triggerCloudSettingsSync() {
+  if (typeof window === "undefined") return;
+  import("../supabase/sync")
+    .then((mod) => mod.syncUserSettingsToSupabase())
+    .catch(() => {});
+}
+
 export function getAppPreferences(): AppPreferences {
   if (typeof window === "undefined") return DEFAULT_PREFERENCES;
   try {
@@ -23,11 +30,15 @@ export function getAppPreferences(): AppPreferences {
   }
 }
 
-export function saveAppPreferences(patch: Partial<AppPreferences>): AppPreferences {
+export function saveAppPreferences(
+  patch: Partial<AppPreferences>,
+  options?: { skipCloudSync?: boolean }
+): AppPreferences {
   const next = { ...getAppPreferences(), ...patch };
   if (typeof window !== "undefined") {
     try {
       localStorage.setItem(PREFERENCES_KEY, JSON.stringify(next));
+      if (!options?.skipCloudSync) triggerCloudSettingsSync();
     } catch (err) {
       console.error("Failed to save preferences", err);
     }
@@ -49,7 +60,10 @@ export function getFriendGroups(): FriendGroup[] {
   }
 }
 
-export function saveFriendGroup(group: FriendGroup): FriendGroup[] {
+export function saveFriendGroup(
+  group: FriendGroup,
+  options?: { skipCloudSync?: boolean }
+): FriendGroup[] {
   const existing = getFriendGroups();
   const idx = existing.findIndex((g) => g.id === group.id);
   const updated =
@@ -60,6 +74,7 @@ export function saveFriendGroup(group: FriendGroup): FriendGroup[] {
   if (typeof window !== "undefined") {
     try {
       localStorage.setItem(GROUPS_KEY, JSON.stringify(updated));
+      if (!options?.skipCloudSync) triggerCloudSettingsSync();
     } catch (err) {
       console.error("Failed to save friend groups", err);
     }
@@ -72,6 +87,7 @@ export function deleteFriendGroup(groupId: string): FriendGroup[] {
   if (typeof window !== "undefined") {
     try {
       localStorage.setItem(GROUPS_KEY, JSON.stringify(updated));
+      triggerCloudSettingsSync();
     } catch (err) {
       console.error("Failed to delete friend group", err);
     }
@@ -109,7 +125,10 @@ export function getTripEvents(): TripEvent[] {
   }
 }
 
-export function saveTripEvent(trip: TripEvent): TripEvent[] {
+export function saveTripEvent(
+  trip: TripEvent,
+  options?: { skipCloudSync?: boolean }
+): TripEvent[] {
   const existing = getTripEvents();
   const idx = existing.findIndex((t) => t.id === trip.id);
   const updated =
@@ -120,6 +139,7 @@ export function saveTripEvent(trip: TripEvent): TripEvent[] {
   if (typeof window !== "undefined") {
     try {
       localStorage.setItem(TRIPS_KEY, JSON.stringify(updated));
+      if (!options?.skipCloudSync) triggerCloudSettingsSync();
     } catch (err) {
       console.error("Failed to save trip events", err);
     }
@@ -132,6 +152,7 @@ export function deleteTripEvent(tripId: string): TripEvent[] {
   if (typeof window !== "undefined") {
     try {
       localStorage.setItem(TRIPS_KEY, JSON.stringify(updated));
+      triggerCloudSettingsSync();
     } catch (err) {
       console.error("Failed to delete trip event", err);
     }

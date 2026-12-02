@@ -69,6 +69,17 @@ export function formatDateIndonesian(dateStr: string | undefined | null): string
 }
 
 /**
+ * Neutralizes spreadsheet formula injection (CSV/Excel DDE) for untrusted text cells.
+ */
+export function sanitizeSpreadsheetCell<T extends string | number>(value: T): T {
+  if (typeof value !== "string") return value;
+  if (/^[=+\-@\t\r]/.test(value)) {
+    return `'${value}` as T;
+  }
+  return value;
+}
+
+/**
  * Extracts a comparable timestamp from bill data (date, createdAt, updatedAt)
  */
 export function getBillTimestamp(bill: { date?: string; createdAt?: string } | undefined, fallbackUpdatedAt?: string): number {

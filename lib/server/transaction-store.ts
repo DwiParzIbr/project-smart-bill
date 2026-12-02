@@ -14,7 +14,7 @@ export interface AdminTransactionRecord {
   service: number;
   discount: number;
   grandTotal: number;
-  source: "scan" | "manual";
+  source: "scan" | "manual" | "quick";
   receiptImageUrl?: string;
   itemCount: number;
   participantCount: number;
@@ -214,6 +214,8 @@ export function getTransactionById(id: string): AdminTransactionRecord | null {
   return memoryStore.get(id) || null;
 }
 
+const MAX_STORED_TRANSACTIONS = 500;
+
 export function upsertTransactionFromBill(
   bill: BillData,
   result?: BillCalculationResult,
@@ -224,11 +226,22 @@ export function upsertTransactionFromBill(
   const subtotal = bill.items.reduce((acc, it) => acc + (it.totalPrice || it.unitPrice * it.quantity), 0);
   const grandTotal = result ? result.finalGrandTotal : subtotal;
 
-  const paidParticipants = bill.participants.filter(
-    (p) => (p as any).paymentStatus === "paid"
-  );
-  const paidCount = paidParticipants.length;
-  const totalCount = bill.participants.length;
+  const participantStatuses = bill.participants.map((p) => {
+    const pCalc = result?.participants?.find((c) => c.participantId === p.id);
+    const paymentStatus: "paid" | "pending" =
+      pCalc?.paymentStatus === "paid" || (p as unknown as { paymentStatus?: string }).paymentStatus === "paid"
+        ? "paid"
+        : "pending";
+    return {
+      id: p.id,
+      name: p.name,
+      paymentStatus,
+      amount: pCalc?.finalTotal || 0,
+    };
+  });
+
+  const paidCount = participantStatuses.filter((p) => p.paymentStatus === "paid").length;
+  const totalCount = participantStatuses.length;
 
   let status: "paid" | "partial" | "pending" = "pending";
   if (totalCount > 0 && paidCount === totalCount) {
@@ -251,7 +264,7 @@ export function upsertTransactionFromBill(
     service: result?.serviceChargeAmount || 0,
     discount: result?.discountAmount || 0,
     grandTotal,
-    source: (bill.source as "scan" | "manual") || (bill.receiptImageUrl ? "scan" : "manual"),
+    source: bill.source || (bill.receiptImageUrl ? "scan" : "manual"),
     receiptImageUrl: bill.receiptImageUrl,
     itemCount: bill.items.length,
     participantCount: totalCount,
@@ -265,15 +278,7 @@ export function upsertTransactionFromBill(
       unitPrice: it.unitPrice,
       totalPrice: it.totalPrice,
     })),
-    participants: bill.participants.map((p) => {
-      const pCalc = result?.participants.find((c) => c.participantId === p.id);
-      return {
-        id: p.id,
-        name: p.name,
-        paymentStatus: (p as any).paymentStatus || (pCalc as any)?.paymentStatus || "pending",
-        amount: pCalc?.finalTotal || 0,
-      };
-    }),
+    participants: participantStatuses,
     charges: {
       taxRate: bill.charges?.taxRate || 0,
       serviceRate: bill.charges?.serviceRate || 0,
@@ -285,6 +290,18 @@ export function upsertTransactionFromBill(
   };
 
   memoryStore.set(record.id, record);
+
+  // Enforce bounded capacity to prevent unbounded RAM/disk growth
+  if (memoryStore.size > MAX_STORED_TRANSACTIONS) {
+    const sortedKeys = Array.from(memoryStore.values())
+      .sort((a, b) => new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime())
+      .map((r) => r.id);
+    const excess = memoryStore.size - MAX_STORED_TRANSACTIONS;
+    for (let i = 0; i < excess; i++) {
+      memoryStore.delete(sortedKeys[i]);
+    }
+  }
+
   persistToDisk();
   return record;
 }

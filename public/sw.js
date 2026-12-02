@@ -1,4 +1,4 @@
-const CACHE_NAME = "smart-bill-v16";
+const CACHE_NAME = "smart-bill-v17";
 const STATIC_ASSETS = [
   "/",
   "/manifest.webmanifest",

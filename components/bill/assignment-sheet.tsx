@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useId } from "react";
-import { X, Check, Users, Percent, Coins } from "lucide-react";
+import { X, Check, Users, Percent, Coins, PieChart, Minus, Plus } from "lucide-react";
 import { BillItem, ItemAssignment, Participant, ShareType } from "@/lib/types/bill";
 import {
   formatCurrency,
@@ -33,6 +33,7 @@ export function AssignmentSheet({
   const [selectedParticipants, setSelectedParticipants] = useState<string[]>([]);
   const [percentageValues, setPercentageValues] = useState<Record<string, number>>({});
   const [fixedValues, setFixedValues] = useState<Record<string, number>>({});
+  const [portionValues, setPortionValues] = useState<Record<string, number>>({});
   const [showAlert, setShowAlert] = useState(false);
 
   const currencySymbol = getCurrencySymbol(currency);
@@ -46,17 +47,25 @@ export function AssignmentSheet({
 
       const pVals: Record<string, number> = {};
       const fVals: Record<string, number> = {};
+      const porVals: Record<string, number> = {};
       item.assignments.forEach((a) => {
         if (a.shareType === "percentage") pVals[a.participantId] = a.shareValue;
         if (a.shareType === "fixed") fVals[a.participantId] = a.shareValue;
+        if (a.shareType === "portion") porVals[a.participantId] = a.shareValue;
       });
       setPercentageValues(pVals);
       setFixedValues(fVals);
+      setPortionValues(porVals);
     } else {
       setShareType("equal");
       setSelectedParticipants(participants.map((p) => p.id));
       setPercentageValues({});
       setFixedValues({});
+      const defaultPortions: Record<string, number> = {};
+      participants.forEach((p) => {
+        defaultPortions[p.id] = 1;
+      });
+      setPortionValues(defaultPortions);
     }
   }, [item, participants]);
 
@@ -83,12 +92,26 @@ export function AssignmentSheet({
     0
   );
 
+  const totalPortions = selectedParticipants.reduce(
+    (sum, id) => sum + (portionValues[id] ?? 1),
+    0
+  );
+
   const toggleParticipant = (id: string) => {
     if (selectedParticipants.includes(id)) {
       setSelectedParticipants(selectedParticipants.filter((p) => p !== id));
     } else {
       setSelectedParticipants([...selectedParticipants, id]);
+      if (portionValues[id] === undefined) {
+        setPortionValues((prev) => ({ ...prev, [id]: 1 }));
+      }
     }
+  };
+
+  const adjustPortion = (id: string, delta: number) => {
+    const current = portionValues[id] ?? 1;
+    const next = Math.max(0.5, Math.round((current + delta) * 2) / 2);
+    setPortionValues((prev) => ({ ...prev, [id]: next }));
   };
 
   const handleSave = () => {
@@ -105,6 +128,13 @@ export function AssignmentSheet({
         participantId: id,
         shareType: "equal",
         shareValue: 1,
+      }));
+    } else if (shareType === "portion") {
+      assignments = selectedParticipants.map((id) => ({
+        id: `asg_${id}_${Date.now()}`,
+        participantId: id,
+        shareType: "portion",
+        shareValue: Math.max(0.5, portionValues[id] ?? 1),
       }));
     } else if (shareType === "percentage") {
       assignments = selectedParticipants.map((id) => ({
@@ -162,12 +192,13 @@ export function AssignmentSheet({
           </button>
         </div>
 
-        {/* Mode Selector Tabs */}
-        <div className="grid grid-cols-3 p-1.5 mx-4 mt-3 bg-slate-100 dark:bg-slate-800 rounded-xl gap-1 shrink-0">
+        {/* 4-Mode Selector Tabs */}
+        <div className="grid grid-cols-4 p-1 mx-4 mt-3 bg-slate-100 dark:bg-slate-800 rounded-xl gap-1 shrink-0">
           {[
-            { id: "equal", label: "Bagi Rata", icon: Users },
-            { id: "percentage", label: "Persentase", icon: Percent },
-            { id: "fixed", label: "Nominal Pas", icon: Coins },
+            { id: "equal", label: "Rata", icon: Users },
+            { id: "portion", label: "Porsi", icon: PieChart },
+            { id: "percentage", label: "Persen", icon: Percent },
+            { id: "fixed", label: "Nominal", icon: Coins },
           ].map((tab) => {
             const Icon = tab.icon;
             return (
@@ -175,14 +206,14 @@ export function AssignmentSheet({
                 key={tab.id}
                 type="button"
                 onClick={() => setShareType(tab.id as ShareType)}
-                className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-colors min-touch-target focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                className={`flex items-center justify-center gap-1 py-2 px-1 text-[11px] font-bold rounded-lg transition-colors min-touch-target focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
                   shareType === tab.id
                     ? "bg-white dark:bg-slate-700 text-sky-700 dark:text-sky-300 shadow-sm"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
-                <Icon className="w-4 h-4" aria-hidden="true" />
-                {tab.label}
+                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{tab.label}</span>
               </button>
             );
           })}
@@ -190,20 +221,24 @@ export function AssignmentSheet({
 
         {/* Quick select buttons */}
         <div className="flex items-center justify-between px-4 pt-3 text-xs shrink-0">
-          <span className="font-medium text-slate-600 dark:text-slate-400">Siapa yang memesan?</span>
-          <div className="flex items-center gap-2">
+          <span className="font-medium text-slate-600 dark:text-slate-400">
+            {shareType === "portion"
+              ? "Atur porsi / kelipatan (misal 2x, 0.5x):"
+              : "Siapa yang memesan?"}
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setSelectedParticipants(participants.map((p) => p.id))}
-              className="text-sky-600 dark:text-sky-400 font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded"
+              className="text-sky-600 dark:text-sky-400 font-semibold hover:underline"
             >
-              Pilih Semua
+              Semua
             </button>
             <span className="text-slate-300 dark:text-slate-600">•</span>
             <button
               type="button"
               onClick={() => setSelectedParticipants([])}
-              className="text-slate-500 dark:text-slate-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded"
+              className="text-slate-500 dark:text-slate-400 hover:underline"
             >
               Reset
             </button>
@@ -214,6 +249,11 @@ export function AssignmentSheet({
         <div className="p-4 overflow-y-auto overscroll-contain space-y-2.5 flex-1 min-h-0">
           {participants.map((participant) => {
             const isSelected = selectedParticipants.includes(participant.id);
+            const pPortion = portionValues[participant.id] ?? 1;
+            const portionShareEstimate =
+              isSelected && totalPortions > 0
+                ? Math.round((itemTotal * pPortion) / totalPortions)
+                : 0;
 
             return (
               <div
@@ -249,8 +289,37 @@ export function AssignmentSheet({
                           ≈ {formatCurrency(Math.floor(itemTotal / selectedParticipants.length), currency)}
                         </p>
                       )}
+                      {shareType === "portion" && isSelected && (
+                        <p className="text-xs text-sky-600 dark:text-sky-400 font-medium tabular-nums">
+                          ≈ {formatCurrency(portionShareEstimate, currency)}
+                        </p>
+                      )}
                     </div>
                   </button>
+
+                  {shareType === "portion" && isSelected && (
+                    <div className="flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => adjustPortion(participant.id, -0.5)}
+                        aria-label={`Kurangi porsi ${participant.name}`}
+                        className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                      >
+                        <Minus className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                      <span className="min-w-[38px] text-center text-xs font-extrabold text-slate-900 dark:text-white tabular-nums">
+                        {pPortion}×
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => adjustPortion(participant.id, 0.5)}
+                        aria-label={`Tambah porsi ${participant.name}`}
+                        className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                      >
+                        <Plus className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                  )}
 
                   {shareType === "percentage" && isSelected && (
                     <div className="flex items-center gap-1 w-24 shrink-0">
@@ -306,6 +375,15 @@ export function AssignmentSheet({
         </div>
 
         {/* Validation info */}
+        {shareType === "portion" && (
+          <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs shrink-0 tabular-nums">
+            <span className="text-slate-600 dark:text-slate-400">Total Porsi:</span>
+            <span className="font-bold text-sky-700 dark:text-sky-400">
+              {totalPortions} porsi (Proporsional 100% Pas)
+            </span>
+          </div>
+        )}
+
         {shareType === "percentage" && (
           <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/70 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs shrink-0 tabular-nums">
             <span className="text-slate-600 dark:text-slate-400">Total Persentase:</span>

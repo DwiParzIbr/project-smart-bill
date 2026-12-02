@@ -1,4 +1,4 @@
-export type ShareType = "equal" | "percentage" | "fixed";
+export type ShareType = "equal" | "percentage" | "fixed" | "portion";
 
 export type BillCategory =
   | "food"

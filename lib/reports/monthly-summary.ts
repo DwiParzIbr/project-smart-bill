@@ -1,5 +1,5 @@
 import { StoredBillRecord } from "@/lib/storage/bill-storage";
-import { formatCurrency, formatDateIndonesian } from "@/lib/utils";
+import { formatCurrency, formatDateIndonesian, sanitizeSpreadsheetCell } from "@/lib/utils";
 import * as XLSX from "xlsx";
 
 export interface MonthSummary {
@@ -224,7 +224,10 @@ export function exportMonthlyReportToExcel(summary: MonthSummary): void {
     ]);
   });
 
-  const ws = XLSX.utils.aoa_to_sheet(aoaData);
+  const sanitizedAoa = aoaData.map((row) =>
+    row.map((cell) => (typeof cell === "string" ? sanitizeSpreadsheetCell(cell) : cell))
+  );
+  const ws = XLSX.utils.aoa_to_sheet(sanitizedAoa);
 
   // Set column widths
   ws["!cols"] = [

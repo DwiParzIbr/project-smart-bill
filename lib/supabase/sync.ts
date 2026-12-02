@@ -1,5 +1,19 @@
 import { createClient, isSupabaseConfigured } from "./client";
-import { getAllBills, saveCompletedBill, StoredBillRecord } from "../storage/bill-storage";
+import {
+  getAllBills,
+  getHostPaymentProfile,
+  saveCompletedBill,
+  saveHostPaymentProfile,
+  StoredBillRecord,
+} from "../storage/bill-storage";
+import {
+  getAppPreferences,
+  getFriendGroups,
+  getTripEvents,
+  saveAppPreferences,
+  saveFriendGroup,
+  saveTripEvent,
+} from "../storage/preferences-storage";
 
 export interface SyncResult {
   success: boolean;
@@ -114,14 +128,34 @@ export async function deleteBillFromSupabaseInBackground(billId: string): Promis
 }
 
 /**
- * Fetches a single bill by ID from Supabase for public share links (works across devices).
+ * Fetches a single bill by exact ID via secure RPC `get_shared_bill`
+ * (prevents full-table enumeration by anon callers).
  */
 export async function fetchPublicBillById(billId: string): Promise<StoredBillRecord | null> {
-  if (!isSupabaseConfigured() || !billId) return null;
+  if (!isSupabaseConfigured() || !billId || billId.length > 128) return null;
   const supabase = createClient();
   if (!supabase) return null;
 
   try {
+    // Primary: call secure SECURITY DEFINER RPC
+    const { data: rpcRows, error: rpcError } = await supabase.rpc(
+      "get_shared_bill",
+      { p_bill_id: billId }
+    );
+
+    if (!rpcError && Array.isArray(rpcRows) && rpcRows.length > 0) {
+      const row = rpcRows[0];
+      if (row.raw_bill_data && row.raw_result_data) {
+        return {
+          id: row.id,
+          bill: row.raw_bill_data,
+          result: row.raw_result_data,
+          updatedAt: row.updated_at || new Date().toISOString(),
+        };
+      }
+    }
+
+    // Fallback: direct query (works for authenticated owner or before RPC migration is run)
     const { data, error } = await supabase
       .from("bills")
       .select("id, raw_bill_data, raw_result_data, updated_at")
@@ -144,7 +178,94 @@ export async function fetchPublicBillById(billId: string): Promise<StoredBillRec
 }
 
 /**
- * Pushes all locally stored IndexedDB bills to Supabase under the authenticated user.
+ * Syncs Friend Groups, Trip Events, Preferences & Payment Profile into `profiles.settings`.
+ */
+export async function syncUserSettingsToSupabase(userId?: string): Promise<void> {
+  if (!isSupabaseConfigured() || typeof window === "undefined") return;
+  const supabase = createClient();
+  if (!supabase) return;
+
+  try {
+    let uid = userId;
+    if (!uid) {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      uid = session?.user?.id;
+    }
+    if (!uid) return;
+
+    const settingsPayload = {
+      friendGroups: getFriendGroups(),
+      tripEvents: getTripEvents(),
+      preferences: getAppPreferences(),
+      paymentProfile: getHostPaymentProfile(),
+      syncedAt: new Date().toISOString(),
+    };
+
+    await supabase
+      .from("profiles")
+      .update({
+        settings: settingsPayload,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", uid);
+  } catch {
+    // Gracefully skip if settings column isn't migrated yet or offline
+  }
+}
+
+/**
+ * Pulls Friend Groups, Trip Events, Preferences & Payment Profile from `profiles.settings`.
+ */
+export async function fetchUserSettingsFromSupabase(userId: string): Promise<void> {
+  if (!isSupabaseConfigured() || typeof window === "undefined") return;
+  const supabase = createClient();
+  if (!supabase) return;
+
+  try {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("settings")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (error || !data?.settings || typeof data.settings !== "object") return;
+    const s = data.settings as Record<string, unknown>;
+
+    if (Array.isArray(s.friendGroups)) {
+      for (const grp of s.friendGroups) {
+        if (grp && typeof grp === "object" && "id" in grp && "name" in grp) {
+          saveFriendGroup(grp as never, { skipCloudSync: true });
+        }
+      }
+    }
+
+    if (Array.isArray(s.tripEvents)) {
+      for (const trip of s.tripEvents) {
+        if (trip && typeof trip === "object" && "id" in trip && "name" in trip) {
+          saveTripEvent(trip as never, { skipCloudSync: true });
+        }
+      }
+    }
+
+    if (s.preferences && typeof s.preferences === "object") {
+      saveAppPreferences(s.preferences as never, { skipCloudSync: true });
+    }
+
+    if (s.paymentProfile && typeof s.paymentProfile === "object") {
+      const existingPay = getHostPaymentProfile();
+      if (!existingPay || existingPay.accounts.length === 0) {
+        saveHostPaymentProfile(s.paymentProfile as never);
+      }
+    }
+  } catch {
+    // Ignore if offline or schema not updated yet
+  }
+}
+
+/**
+ * Pushes all locally stored IndexedDB bills + user settings to Supabase.
  */
 export async function syncLocalBillsToSupabase(userId: string): Promise<SyncResult> {
   if (!isSupabaseConfigured()) {
@@ -165,6 +286,8 @@ export async function syncLocalBillsToSupabase(userId: string): Promise<SyncResu
       if (ok) uploadedCount++;
     }
 
+    await syncUserSettingsToSupabase(userId);
+
     return {
       success: true,
       uploadedCount,
@@ -183,7 +306,7 @@ export async function syncLocalBillsToSupabase(userId: string): Promise<SyncResu
 }
 
 /**
- * Pulls bills from Supabase and restores them to the user's local device storage
+ * Pulls bills and settings from Supabase and restores them locally.
  */
 export async function fetchBillsFromSupabase(userId: string): Promise<SyncResult> {
   if (!isSupabaseConfigured()) {
@@ -196,6 +319,8 @@ export async function fetchBillsFromSupabase(userId: string): Promise<SyncResult
   }
 
   try {
+    await fetchUserSettingsFromSupabase(userId);
+
     const { data: bills, error } = await supabase
       .from("bills")
       .select("*")

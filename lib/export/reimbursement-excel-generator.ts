@@ -5,6 +5,7 @@ import {
   CorporateReimbursementProfile,
 } from "../types/bill";
 import { formatTerbilangRupiah } from "../utils/terbilang";
+import { sanitizeSpreadsheetCell } from "../utils";
 
 /**
  * Menghasilkan Excel Workbook (.xlsx) resmi untuk klaim reimbursement kantor
@@ -156,8 +157,13 @@ export function generateReimbursementWorkbook(
     "Dibuat secara otomatis oleh Smart Bill Expense Splitter (project-smart-bill.vercel.app)",
   ]);
 
+  // Sanitize all text cells against Excel Formula Injection (DDE)
+  const sanitizedData = data.map((row) =>
+    row.map((cell) => (typeof cell === "string" ? sanitizeSpreadsheetCell(cell) : cell))
+  );
+
   // Buat Worksheet & Workbook
-  const ws = XLSX.utils.aoa_to_sheet(data);
+  const ws = XLSX.utils.aoa_to_sheet(sanitizedData);
 
   // Atur lebar kolom (column widths) agar tampilan di Excel tidak terpotong
   ws["!cols"] = [

@@ -721,7 +721,26 @@ export default function BillResultPage() {
                     </div>
 
                     {/* Action Row */}
-                    {!isPublicView && (
+                    {isPublicView ? (
+                      !isPaid && (
+                        <div className="mt-3.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+                          <a
+                            href={`https://wa.me/?text=${encodeURIComponent(
+                              `Halo! Saya *${p.name}* sudah transfer *${formatCurrency(
+                                p.finalTotal,
+                                bill.currency
+                              )}* untuk tagihan *${bill.title}*. Mohon dicek ya! 🙏`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors min-touch-target"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Konfirmasi Saya Sudah Transfer (WA)</span>
+                          </a>
+                        </div>
+                      )
+                    ) : (
                       <div className="mt-3.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                         <button
                           type="button"

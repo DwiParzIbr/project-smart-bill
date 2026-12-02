@@ -4,10 +4,12 @@ import {
   CorporateReimbursementProfile,
 } from "../types/bill";
 import { formatTerbilangRupiah } from "../utils/terbilang";
+import { sanitizeSpreadsheetCell } from "../utils";
 
 function escapeCSV(value: string | number | undefined | null): string {
   if (value === undefined || value === null) return "";
-  const str = String(value);
+  const safeVal = typeof value === "string" ? sanitizeSpreadsheetCell(value) : value;
+  const str = String(safeVal);
   if (str.includes(",") || str.includes("\"") || str.includes("\n") || str.includes(";")) {
     return `"${str.replace(/"/g, '""')}"`;
   }

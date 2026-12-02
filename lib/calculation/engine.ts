@@ -59,6 +59,40 @@ export function calculateItemAllocations(
     }));
   }
 
+  if (shareType === "portion") {
+    const validPortions = assignments.map((a) => Math.max(0, Number(a.shareValue) || 0));
+    const totalPortions = validPortions.reduce((sum, v) => sum + v, 0);
+
+    if (totalPortions <= 0) {
+      return assignments.map((a) => ({ participantId: a.participantId, amount: 0 }));
+    }
+
+    let allocatedSum = 0;
+    const rawItems = assignments.map((a, idx) => {
+      const exact = (itemTotal * validPortions[idx]) / totalPortions;
+      const floored = Math.floor(exact);
+      allocatedSum += floored;
+      return {
+        participantId: a.participantId,
+        amount: floored,
+        fraction: exact - floored,
+      };
+    });
+
+    // Distribute integer remainder to largest fractional parts (Hamilton method) for 0 drift
+    let remainder = Math.round(itemTotal - allocatedSum);
+    const byFraction = [...rawItems].sort((a, b) => b.fraction - a.fraction);
+    for (let i = 0; i < byFraction.length && remainder > 0; i++) {
+      byFraction[i].amount += 1;
+      remainder -= 1;
+    }
+
+    return rawItems.map((r) => ({
+      participantId: r.participantId,
+      amount: r.amount,
+    }));
+  }
+
   return [];
 }
 

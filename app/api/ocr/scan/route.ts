@@ -1,29 +1,66 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseReceiptText } from "@/lib/ocr/receipt-parser";
+import { checkRateLimit, getClientIp } from "@/lib/server/rate-limit";
+import { resolveAllowedGeminiModels } from "@/lib/ocr/gemini-models";
+
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+]);
+
+const MAX_FILE_BYTES = 8 * 1024 * 1024; // 8 MB
 
 export async function POST(req: NextRequest) {
   try {
+    const clientIp = getClientIp(req);
+    const rl = checkRateLimit(`ocr_scan:${clientIp}`, 15, 10 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Batas pemindaian sementara tercapai. Silakan coba beberapa menit lagi." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rl.retryAfterSeconds) },
+        }
+      );
+    }
+
     const formData = await req.formData();
     const file = formData.get("image") as Blob | null;
 
     if (!file) {
       return NextResponse.json(
-        { error: "No image file provided" },
+        { error: "File gambar struk tidak ditemukan." },
         { status: 400 }
       );
     }
 
-    const clientKey = req.headers.get("x-gemini-key");
+    if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
+      return NextResponse.json(
+        { error: "Ukuran file gambar maksimal 8 MB." },
+        { status: 413 }
+      );
+    }
+
+    const rawMime = (file.type || "image/jpeg").toLowerCase();
+    if (!ALLOWED_MIME_TYPES.has(rawMime)) {
+      return NextResponse.json(
+        { error: "Format gambar tidak didukung. Gunakan JPG, PNG, atau WebP." },
+        { status: 415 }
+      );
+    }
+    const mimeType = rawMime === "image/jpg" ? "image/jpeg" : rawMime;
+
+    const clientKey = req.headers.get("x-gemini-key")?.trim();
     const apiKey = clientKey || process.env.GEMINI_API_KEY;
 
-    // Convert file to base64
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
     const base64Image = buffer.toString("base64");
-    const mimeType = file.type || "image/jpeg";
 
     if (apiKey) {
-      // Call Google Gemini Vision API
       const prompt = `Analyze this image carefully.
 CRITICAL INSTRUCTIONS:
 1. Determine if this image is a restaurant receipt, store receipt, supermarket/minimarket receipt (such as Alfamart, Indomaret, etc.), retail invoice, or food bill.
@@ -54,30 +91,22 @@ CRITICAL INSTRUCTIONS:
 }
 Return ONLY valid JSON. No markdown backticks.`;
 
-      const preferredModel = req.headers.get("x-gemini-model");
-      const allModels = [
-        "gemini-3.5-flash-lite", // 1. 3.5 Flash-Lite (Jawaban tercepat)
-        "gemini-3.6-flash",      // 2. 3.6 Flash (Bantuan serbaguna standar)
-        "gemini-3.8-flash",      // 3. 3.8 Flash (Bantuan serbaguna edisi baru / berbayar)
-        "gemini-3.1-pro",        // 4. 3.1 Pro (Penalaran yang canggih)
-        "gemini-2.5-flash",
-        "gemini-1.5-flash",
-      ];
-
-      const candidateModels =
-        preferredModel && preferredModel !== "auto"
-          ? [preferredModel, ...allModels.filter((m) => m !== preferredModel)]
-          : allModels;
+      const candidateModels = resolveAllowedGeminiModels(
+        req.headers.get("x-gemini-model")
+      );
 
       let response: Response | null = null;
 
       for (const model of candidateModels) {
         try {
           const res = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
             {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: {
+                "Content-Type": "application/json",
+                "x-goog-api-key": apiKey,
+              },
               body: JSON.stringify({
                 contents: [
                   {
@@ -104,7 +133,7 @@ Return ONLY valid JSON. No markdown backticks.`;
             break;
           }
         } catch {
-          // try next
+          // try next allowed model
         }
       }
 
@@ -130,35 +159,39 @@ Return ONLY valid JSON. No markdown backticks.`;
                 isTotalMatching: false,
                 discrepancy: 0,
                 error:
-                  parsedGemini.error ||
-                  "Foto yang diunggah bukan struk belanja atau restoran.",
+                  typeof parsedGemini.error === "string"
+                    ? parsedGemini.error.slice(0, 200)
+                    : "Foto yang diunggah bukan struk belanja atau restoran.",
               },
             });
           }
 
-          // Add unique IDs to items
-          const itemsWithIds = (parsedGemini.items || []).map(
-            (it: any, idx: number) => ({
+          const rawItems = Array.isArray(parsedGemini.items)
+            ? parsedGemini.items.slice(0, 150)
+            : [];
+
+          const itemsWithIds = rawItems.map(
+            (it: Record<string, unknown>, idx: number) => ({
               id: `item_gemini_${Date.now()}_${idx}`,
-              name: it.name || `Menu ${idx + 1}`,
-              quantity: Math.max(1, Number(it.quantity) || 1),
-              unitPrice: Math.round(Number(it.unitPrice) || 0),
-              totalPrice: Math.round(Number(it.totalPrice) || 0),
+              name: String(it.name || `Menu ${idx + 1}`).slice(0, 120),
+              quantity: Math.max(1, Math.min(999, Number(it.quantity) || 1)),
+              unitPrice: Math.max(0, Math.round(Number(it.unitPrice) || 0)),
+              totalPrice: Math.max(0, Math.round(Number(it.totalPrice) || 0)),
             })
           );
 
-          const subtotal = Math.round(Number(parsedGemini.subtotal) || 0);
-          const tax = Math.round(Number(parsedGemini.tax) || 0);
-          const service = Math.round(Number(parsedGemini.service) || 0);
-          const discount = Math.round(Number(parsedGemini.discount) || 0);
-          const total = Math.round(Number(parsedGemini.total) || 0);
+          const subtotal = Math.max(0, Math.round(Number(parsedGemini.subtotal) || 0));
+          const tax = Math.max(0, Math.round(Number(parsedGemini.tax) || 0));
+          const service = Math.max(0, Math.round(Number(parsedGemini.service) || 0));
+          const discount = Math.max(0, Math.round(Number(parsedGemini.discount) || 0));
+          const total = Math.max(0, Math.round(Number(parsedGemini.total) || 0));
 
           const expected = subtotal - discount + service + tax;
 
           return NextResponse.json({
             success: true,
             parsed: {
-              storeName: parsedGemini.storeName || "Struk Pembayaran",
+              storeName: String(parsedGemini.storeName || "Struk Pembayaran").slice(0, 120),
               items: itemsWithIds,
               subtotal,
               tax,
@@ -170,26 +203,20 @@ Return ONLY valid JSON. No markdown backticks.`;
               isReceipt: true,
             },
           });
-        } catch (parseErr) {
-          console.error("Failed to parse Gemini response JSON:", textContent);
+        } catch {
+          console.error("Failed to parse Gemini JSON response");
         }
-      } else if (response) {
-        const errDetail = await response.text();
-        console.error("Gemini API error status:", response.status, errDetail);
-      } else {
-        console.error("All Gemini API candidate models failed or returned non-200");
       }
     }
 
-    // Fallback if no API key or API call failed:
-    // Return informative response to client
     return NextResponse.json({
       success: false,
-      message: "No AI API key configured on server. Falling back to client OCR.",
+      message: "AI OCR tidak tersedia saat ini. Beralih ke OCR lokal perangkat.",
     });
-  } catch (error: any) {
+  } catch (error) {
+    console.error("OCR scan route error:", error);
     return NextResponse.json(
-      { error: error?.message || "Failed to process receipt" },
+      { error: "Gagal memproses gambar struk di server." },
       { status: 500 }
     );
   }

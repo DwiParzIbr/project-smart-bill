@@ -27,6 +27,48 @@ import { BillData, BillItem } from "@/lib/types/bill";
 import { createDefaultBill } from "@/lib/storage/default-bill";
 import { saveDraft } from "@/lib/storage/bill-storage";
 
+async function compressReceiptToDataUrl(file: File, maxDim = 900, quality = 0.72): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error("Canvas not available"));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        URL.revokeObjectURL(objectUrl);
+        resolve(dataUrl);
+      } catch (err) {
+        URL.revokeObjectURL(objectUrl);
+        reject(err);
+      }
+    };
+    img.onerror = (err) => {
+      URL.revokeObjectURL(objectUrl);
+      reject(err);
+    };
+    img.src = objectUrl;
+  });
+}
+
 export default function ScanReceiptPage() {
   const router = useRouter();
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
@@ -73,12 +115,17 @@ export default function ScanReceiptPage() {
     }
   };
 
-  const handleCropConfirm = (croppedFile: File) => {
+  const handleCropConfirm = async (croppedFile: File) => {
     setShowCropModal(false);
     setRawFileToCrop(null);
     setSelectedFile(croppedFile);
-    const url = URL.createObjectURL(croppedFile);
-    setSelectedImage(url);
+    try {
+      const persistentDataUrl = await compressReceiptToDataUrl(croppedFile);
+      setSelectedImage(persistentDataUrl);
+    } catch {
+      const fallbackUrl = URL.createObjectURL(croppedFile);
+      setSelectedImage(fallbackUrl);
+    }
     runOCR(croppedFile);
   };
 

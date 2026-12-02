@@ -11,6 +11,7 @@ create table if not exists public.profiles (
   email text,
   avatar_color text default 'from-sky-600 to-cyan-500',
   bio text,
+  settings jsonb default '{}'::jsonb not null,
   created_at timestamptz default timezone('utc'::text, now()) not null,
   updated_at timestamptz default timezone('utc'::text, now()) not null
 );
@@ -88,11 +89,26 @@ create policy "Users can delete their own bills"
   to authenticated
   using ((select auth.uid()) = user_id);
 
--- Anyone can view bill result by bill ID (share link support)
-create policy "Anyone can view bill by ID for sharing"
-  on public.bills for select
-  to anon
-  using (true);
+-- Secure RPC for sharing a single bill by exact ID (prevents full-table anon enumeration)
+create or replace function public.get_shared_bill(p_bill_id text)
+returns table (
+  id text,
+  raw_bill_data jsonb,
+  raw_result_data jsonb,
+  updated_at timestamptz
+)
+language sql
+security definer
+set search_path = public
+as $$
+  select b.id, b.raw_bill_data, b.raw_result_data, b.updated_at
+  from public.bills b
+  where b.id = p_bill_id
+  limit 1;
+$$;
+
+revoke all on function public.get_shared_bill(text) from public;
+grant execute on function public.get_shared_bill(text) to anon, authenticated;
 
 -- 3. BILL PARTICIPANTS TABLE
 create table if not exists public.bill_participants (
@@ -111,9 +127,16 @@ create index if not exists idx_bill_participants_bill_id on public.bill_particip
 
 alter table public.bill_participants enable row level security;
 
-create policy "Participants readable by bill owner or anon share"
+create policy "Participants readable by bill owner"
   on public.bill_participants for select
-  using (true);
+  to authenticated
+  using (
+    exists (
+      select 1 from public.bills
+      where public.bills.id = public.bill_participants.bill_id
+      and public.bills.user_id = (select auth.uid())
+    )
+  );
 
 create policy "Participants editable by bill owner"
   on public.bill_participants for all
@@ -142,9 +165,16 @@ create index if not exists idx_bill_items_bill_id on public.bill_items(bill_id);
 
 alter table public.bill_items enable row level security;
 
-create policy "Items readable by bill owner or anon share"
+create policy "Items readable by bill owner"
   on public.bill_items for select
-  using (true);
+  to authenticated
+  using (
+    exists (
+      select 1 from public.bills
+      where public.bills.id = public.bill_items.bill_id
+      and public.bills.user_id = (select auth.uid())
+    )
+  );
 
 create policy "Items editable by bill owner"
   on public.bill_items for all

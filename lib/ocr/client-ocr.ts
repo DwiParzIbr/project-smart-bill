@@ -115,34 +115,29 @@ CRITICAL INSTRUCTIONS:
 }
 Return ONLY valid JSON. No markdown backticks.`;
 
-  // Exact model hierarchy as requested:
-  // 1. 3.5 Flash-Lite (Jawaban tercepat)
-  // 2. 3.6 Flash (Bantuan serbaguna standar)
-  // 3. 3.8 Flash (Bantuan serbaguna edisi baru / berbayar)
-  // 4. 3.1 Pro (Penalaran yang canggih)
-  const allModels = [
-    "gemini-3.5-flash-lite",
-    "gemini-3.6-flash",
-    "gemini-3.8-flash",
-    "gemini-3.1-pro",
+  const allowedModels = [
     "gemini-2.5-flash",
+    "gemini-2.0-flash",
     "gemini-1.5-flash",
   ];
 
   const candidateModels =
-    preferredModel && preferredModel !== "auto"
-      ? [preferredModel, ...allModels.filter((m) => m !== preferredModel)]
-      : allModels;
+    preferredModel && preferredModel !== "auto" && allowedModels.includes(preferredModel)
+      ? [preferredModel, ...allowedModels.filter((m) => m !== preferredModel)]
+      : allowedModels;
 
   let response: Response | null = null;
 
   for (const model of candidateModels) {
     try {
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
           body: JSON.stringify({
             contents: [
               {
